@@ -1,0 +1,119 @@
+<ng-container *ngIf="state$ | async as state">
+
+  <!-- Edit Modal -->
+  <app-edit-modal
+    *ngIf="state.editingId && state.editDraft"
+    [user]="state.editDraft!"
+    [draft]="state.editDraft!"
+    [errors]="state.editErrors"
+  ></app-edit-modal>
+
+  <!-- Loading -->
+  <div class="state-screen" *ngIf="state.loading">
+    <div class="spinner"></div>
+    <p class="state-text">Loading users…</p>
+  </div>
+
+  <!-- Error -->
+  <div class="state-screen" *ngIf="state.error && !state.loading">
+    <div class="state-icon error-icon">!</div>
+    <p class="state-text">Failed to load: {{ state.error }}</p>
+    <button class="btn btn-primary" (click)="retryFetch()">Retry</button>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card" *ngIf="!state.loading && !state.error">
+
+    <div class="table-toolbar">
+      <app-search-bar [value]="state.searchQuery" (searchChange)="onSearch($event)"></app-search-bar>
+      <div class="toolbar-meta">
+        <span class="record-count">
+          {{ state.filteredUsers.length }} {{ state.filteredUsers.length === 1 ? 'user' : 'users' }}
+          <ng-container *ngIf="state.searchQuery"> found</ng-container>
+        </span>
+        <span class="selected-badge" *ngIf="state.selectedIds.size > 0">
+          {{ state.selectedIds.size }} selected
+        </span>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-check">
+              <input type="checkbox" class="checkbox"
+                [checked]="isAllPageSelected(state)"
+                [indeterminate]="isSomePageSelected(state)"
+                (change)="toggleSelectAll(state.pageUsers)"
+                title="Select all on this page" />
+            </th>
+            <th class="col-id">ID</th>
+            <th class="col-name">Name</th>
+            <th class="col-email">Email</th>
+            <th class="col-role">Role</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="state.pageUsers.length === 0">
+            <td colspan="6" class="empty-cell">
+              <ng-container *ngIf="state.searchQuery; else noUsers">
+                No users match "{{ state.searchQuery }}"
+              </ng-container>
+              <ng-template #noUsers>No users available.</ng-template>
+            </td>
+          </tr>
+
+          <tr *ngFor="let user of state.pageUsers; trackBy: trackById"
+            [class.row-selected]="state.selectedIds.has(user.id)">
+            <td class="col-check">
+              <input type="checkbox" class="checkbox"
+                [checked]="state.selectedIds.has(user.id)"
+                (change)="toggleSelectRow(user.id)" />
+            </td>
+            <td class="col-id"><span class="id-badge">#{{ user.id }}</span></td>
+            <td class="col-name">
+              <div class="user-name-cell">
+                <span class="avatar">{{ getInitial(user.name) }}</span>
+                <span class="user-name">{{ user.name }}</span>
+              </div>
+            </td>
+            <td class="col-email"><span class="email-text">{{ user.email }}</span></td>
+            <td class="col-role">
+              <span class="role-badge" [ngClass]="'role-' + user.role">{{ user.role }}</span>
+            </td>
+            <td class="col-actions">
+              <div class="actions-group">
+                <button class="action-btn edit-btn" title="Edit user" (click)="startEdit(user)">
+                  <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+                    <path d="M11.8536 1.14645C11.6583 0.951184 11.3417 0.951184 11.1464 1.14645L3.71613 8.57677C3.62849 8.66441 3.56661 8.77488 3.53838 8.89577L3.03838 11.0958C2.98526 11.3263 3.05218 11.5685 3.21569 11.7321C3.3792 11.8956 3.62138 11.9625 3.85191 11.9094L6.05191 11.4094C6.17281 11.3812 6.28327 11.3193 6.37092 11.2317L13.8012 3.80137C13.9965 3.6061 13.9965 3.28952 13.8012 3.09426L11.8536 1.14645ZM4.35738 9.23815L11.5 2.09554L12.8536 3.44909L5.71097 10.5917L4.35738 9.23815ZM4.00096 10.0026L4.88058 11.0009L3.82197 11.2468L4.00096 10.0026Z" fill="currentColor"/>
+                  </svg>
+                </button>
+                <button class="action-btn delete-btn" title="Delete user" (click)="deleteUser(user.id)">
+                  <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+                    <path d="M5.5 1C5.22386 1 5 1.22386 5 1.5C5 1.77614 5.22386 2 5.5 2H9.5C9.77614 2 10 1.77614 10 1.5C10 1.22386 9.77614 1 9.5 1H5.5ZM3 3.5C3 3.22386 3.22386 3 3.5 3H5H10H11.5C11.7761 3 12 3.22386 12 3.5C12 3.77614 11.7761 4 11.5 4H11V12C11 12.5523 10.5523 13 10 13H5C4.44772 13 4 12.5523 4 12V4H3.5C3.22386 4 3 3.77614 3 3.5ZM5 4H10V12H5V4Z" fill="currentColor"/>
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-footer">
+      <div class="footer-left">
+        <button *ngIf="state.selectedIds.size > 0" class="btn btn-danger" (click)="deleteSelected()">
+          Delete Selected ({{ state.selectedIds.size }})
+        </button>
+      </div>
+      <app-pagination
+        [currentPage]="state.currentPage"
+        [totalPages]="state.totalPages"
+        (pageChange)="onPageChange($event)"
+      ></app-pagination>
+    </div>
+
+  </div>
+</ng-container>

@@ -1,0 +1,4 @@
+export const environment = {
+  production: false,
+  apiUrl: 'https://excelerate-profile-dev.s3.ap-south-1.amazonaws.com/1681980949109_users.json'
+};
